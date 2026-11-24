@@ -1,3 +1,4 @@
+export { ZodError } from "zod";
 export * from "./enums";
 export * from "./users";
 export * from "./products";

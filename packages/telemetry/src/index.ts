@@ -1,4 +1,4 @@
-import { register } from "node:module";
+import { register } from "import-in-the-middle/register-hooks.mjs";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { getNodeAutoInstrumentations } from "@opentelemetry/auto-instrumentations-node";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
@@ -9,7 +9,10 @@ export function startTelemetry(serviceName: string) {
   // O projeto usa ESM ("type": "module"). As instrumentações funcionam
   // "interceptando" o carregamento das libs (fastify, pg...). Em ESM isso
   // precisa deste hook, registrado ANTES de qualquer lib ser importada.
-  register("@opentelemetry/instrumentation/hook.mjs", import.meta.url);
+  // Usa module.registerHooks() por baixo: hooks síncronos, na mesma thread
+  // da aplicação (o module.register() antigo roda numa thread separada).
+  // Exige Node >= 22.22.3, >= 24.11.1, >= 25.1.0 ou >= 26.0.0.
+  register();
 
   const sdk = new NodeSDK({
     serviceName,
