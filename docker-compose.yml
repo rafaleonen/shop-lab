@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: shop
+    ports: ["5432:5432"]
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports: ["5672:5672", "15672:15672"]   # 15672 = painel web
+
+  otel-lgtm:
+    image: grafana/otel-lgtm
+    ports: ["3000:3000", "4317:4317", "4318:4318"]  # Grafana + OTLP gRPC/HTTP
+
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/shop
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      OTEL_SERVICE_NAME: api
+    ports: ["8080:8080"]
+    depends_on: [postgres, redis, rabbitmq, otel-lgtm]
+
+  worker:
+    build: ./worker
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/shop
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      OTEL_SERVICE_NAME: worker
+    depends_on: [postgres, rabbitmq, otel-lgtm]

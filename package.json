@@ -1,0 +1,25 @@
+{
+  "name": "shop-lab",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "infra:up": "docker compose up -d",
+    "db:migrate": "turbo db:migrate --filter=@shop/db",
+    "db:seed": "turbo db:seed --filter=@shop/db"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.23.0",
+  "type": "module",
+  "devDependencies": {
+    "turbo": "^2.11.13",
+    "typescript": "^7.0.2"
+  }
+}
