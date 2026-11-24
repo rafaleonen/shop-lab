@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
-    "infra:up": "docker compose up -d",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
     "db:migrate": "turbo db:migrate --filter=@shop/db",
     "db:seed": "turbo db:seed --filter=@shop/db"
   },
