@@ -6,6 +6,8 @@
     "lint": {},
     "typecheck": { "dependsOn": ["^typecheck"] },
     "db:migrate": { "cache": false },
-    "db:seed": { "cache": false }
+    "db:seed": { "cache": false },
+    "db:generate": { "cache": false },
+    "db:studio": { "cache": false, "persistent": true }
   }
 }
