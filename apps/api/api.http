@@ -1,0 +1,51 @@
+@api = http://localhost:8080
+
+### Lista (público)
+GET {{api}}/products
+
+### Detalhe
+GET {{api}}/products/1
+
+### 404
+GET {{api}}/products/999
+
+### 400 (param inválido)
+GET {{api}}/products/abc
+
+### 401 (sem usuário)
+POST {{api}}/products
+Content-Type: application/json
+
+{ "name": "Mousepad", "priceCents": 4990, "stock": 10 }
+
+### 403 (Ana, customer)
+POST {{api}}/products
+x-user-id: 1
+Content-Type: application/json
+
+{ "name": "Mousepad", "priceCents": 4990, "stock": 10 }
+
+### 201 (Carlos, admin)
+POST {{api}}/products
+x-user-id: 3
+Content-Type: application/json
+
+{ "name": "Mousepad", "priceCents": 4990, "stock": 10 }
+
+### 400 com issues (admin, body inválido)
+POST {{api}}/products
+x-user-id: 3
+Content-Type: application/json
+
+{ "name": "", "priceCents": -1 }
+
+### Atualizar (veja o updatedAt mudar)
+PUT {{api}}/products/6
+x-user-id: 3
+Content-Type: application/json
+
+{ "stock": 25 }
+
+### Apagar o produto criado → 204
+DELETE {{api}}/products/6
+x-user-id: 3

@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  transpilePackages: ["@shop/shared"],
 };
 
 export default nextConfig;

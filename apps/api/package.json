@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --import ./src/instrumentation.ts src/server.ts",
+    "dev": "node --watch --import tsx --import ./src/instrumentation.ts src/server.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -12,6 +12,7 @@
     "@shop/telemetry": "workspace:*",
     "amqplib": "^2.4.1",
     "fastify": "^5.12.8",
+    "fastify-plugin": "^6.0.1",
     "ioredis": "^6.1.0",
     "zod": "^4.6.7"
   },
