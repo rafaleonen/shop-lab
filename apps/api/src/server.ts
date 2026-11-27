@@ -3,6 +3,7 @@ import { ZodError } from "@shop/shared";
 import { usersRoutes } from "./modules/users/users.routes";
 import { currentUserPlugin } from "./plugins/current-user";
 import { productsRoutes } from "./modules/products/products.routes";
+import { ordersRoutes } from "./modules/orders/orders.routes";
 
 const app = Fastify({ logger: true });
 
@@ -24,6 +25,7 @@ app.get("/health", async () => ({ status: "ok" }));
 await app.register(currentUserPlugin);
 await app.register(usersRoutes, { prefix: "/users" });
 await app.register(productsRoutes, { prefix: "/products" });
+await app.register(ordersRoutes, { prefix: "/orders" });
 
 const port = Number(process.env.PORT ?? 8080);
 await app.listen({ port, host: "0.0.0.0" });

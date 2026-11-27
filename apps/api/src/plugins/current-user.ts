@@ -47,3 +47,12 @@ export async function requireAdmin(request: FastifyRequest) {
     throw httpError(403, "Apenas admins podem fazer isso");
   }
 }
+
+// Para rotas que precisam do usuário em mãos: devolve o usuário ou lança 401.
+// O tipo de retorno não tem null, então o TypeScript não reclama depois.
+export function getUser(request: FastifyRequest): CurrentUser {
+  if (!request.user) {
+    throw httpError(401, "Envie o header x-user-id com um usuário válido");
+  }
+  return request.user;
+}

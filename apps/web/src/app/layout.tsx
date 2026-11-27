@@ -30,9 +30,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-screen bg-zinc-50 text-zinc-900">
         <header className="flex items-center justify-between border-b bg-gray-600 px-6 py-4">
-          <Link href="/" className="text-lg font-semibold">
-            Shop Lab
-          </Link>
+          <nav className="flex items-center gap-4">
+            <Link href="/" className="text-lg font-semibold">
+              Shop Lab
+            </Link>
+            <Link href="/orders" className="text-sm hover:underline">
+              Pedidos
+            </Link>
+          </nav>
           <Suspense fallback={<span className="text-sm">Carregando...</span>}>
             <UserSwitcher />
           </Suspense>

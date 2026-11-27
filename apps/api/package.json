@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
     "@shop/db": "workspace:*",
     "@shop/shared": "workspace:*",
     "@shop/telemetry": "workspace:*",

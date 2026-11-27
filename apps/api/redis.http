@@ -1,0 +1,15 @@
+### 1ª vez → MISS (vai ao banco)
+GET {{api}}/products/2
+
+### 2ª vez → HIT (só Redis)
+GET {{api}}/products/2
+
+### Atualiza → apaga a chave
+PUT {{api}}/products/2
+x-user-id: 3
+Content-Type: application/json
+
+{ "priceCents": 15990 }
+
+### De novo → MISS, já com o preço novo
+GET {{api}}/products/2
