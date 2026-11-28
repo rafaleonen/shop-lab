@@ -3,6 +3,7 @@ import {
   createProductSchema,
   updateProductSchema,
   idParamsSchema,
+  popularProductsQuerySchema,
 } from "@shop/shared";
 import { requireAdmin } from "../../plugins/current-user";
 import {
@@ -11,6 +12,8 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  rebuildPopularity,
+  listPopularProducts,
 } from "./products.service";
 
 export async function productsRoutes(app: FastifyInstance) {
@@ -38,4 +41,19 @@ export async function productsRoutes(app: FastifyInstance) {
     await deleteProduct(id);
     return reply.code(204).send();
   });
+
+  app.get("/popular", async (request) => {
+    const { limit } = popularProductsQuerySchema.parse(request.query);
+    return listPopularProducts(limit);
+  });
+
+  // Reconstrói o ranking a partir do banco (útil depois do db:seed)
+  app.post(
+    "/popular/rebuild",
+    { preHandler: requireAdmin },
+    async (_request, reply) => {
+      await rebuildPopularity();
+      return reply.code(204).send();
+    },
+  );
 }

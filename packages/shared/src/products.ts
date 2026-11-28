@@ -7,7 +7,7 @@ export const productSchema = z.object({
   description: z.string(),
   priceCents: z.number().int().nonnegative(),
   stock: z.number().int().nonnegative(),
-  updatedAt: z.string(), // datas chegam como string ISO no JSON
+  updatedAt: z.union([z.string(), z.date()]), // datas chegam como string ISO no JSON
 });
 export type Product = z.infer<typeof productSchema>;
 
@@ -28,3 +28,9 @@ export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export const idParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
+
+export const popularProductsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(5),
+});
+
+export type PopularProduct = Product & { sold: number };

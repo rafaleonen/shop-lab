@@ -11,7 +11,10 @@ import {
 } from "@shop/db";
 import type { CreateOrderInput } from "@shop/shared";
 import { httpError } from "../../errors/http-error";
-import { invalidateProducts } from "../products/products.service";
+import {
+  incrementPopularity,
+  invalidateProducts,
+} from "../products/products.service";
 
 type OrderUser = { id: number; role: "customer" | "admin" };
 
@@ -90,7 +93,10 @@ export async function createOrder(userId: number, input: CreateOrderInput) {
   }); // ← COMMIT aqui. Se algo lançou erro lá dentro → ROLLBACK
 
   // Invalida apenas depois do COMMIT
-  await invalidateProducts(productIds);
+  await Promise.all([
+    invalidateProducts(productIds),
+    incrementPopularity(quantities),
+  ]);
 
   return getOrderById(orderId);
 }

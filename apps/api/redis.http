@@ -1,3 +1,5 @@
+### Teste de Cache por product keys
+
 ### 1ª vez → MISS (vai ao banco)
 GET {{api}}/products/2
 
@@ -13,3 +15,21 @@ Content-Type: application/json
 
 ### De novo → MISS, já com o preço novo
 GET {{api}}/products/2
+
+
+### Teste de mais vendido (top 5)
+GET {{api}}/products/popular
+
+### Top 2
+GET {{api}}/products/popular?limit=2
+
+### limit inválido → 400
+GET {{api}}/products/popular?limit=50
+
+### Reconstruir (admin) → 204
+POST {{api}}/products/popular/rebuild
+x-user-id: 3
+
+### Reconstruir como customer → 403
+POST {{api}}/products/popular/rebuild
+x-user-id: 1

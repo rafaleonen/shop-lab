@@ -37,6 +37,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/orders" className="text-sm hover:underline">
               Pedidos
             </Link>
+            <Link href="/products/popular" className="text-sm hover:underline">
+              Mais vendidos
+            </Link>
           </nav>
           <Suspense fallback={<span className="text-sm">Carregando...</span>}>
             <UserSwitcher />
