@@ -8,24 +8,40 @@ import {
   desc,
   inArray,
   sql,
+  inventory,
+  stockMovements,
+  orderEvents,
+  and,
 } from "@shop/db";
 import type { CreateOrderInput } from "@shop/shared";
 import { httpError } from "../../errors/http-error";
-import {
-  incrementPopularity,
-  invalidateProducts,
-} from "../products/products.service";
+import { incrementPopularity } from "../products/products.service";
 
 type OrderUser = { id: number; role: "customer" | "admin" };
+type CreateOrderResult = { orderId: number; replayed: boolean };
 
-// O que o GET devolve: o pedido, quem comprou e os itens com o nome do produto
-const orderWith = {
-  user: { columns: { id: true, name: true } },
-  items: { with: { product: { columns: { id: true, name: true } } } },
-} as const;
+// o replay só vale se for EXATAMENTE a mesma compra
+function isSameOrder(
+  existing: {
+    cardLast4: string;
+    items: { productId: number; quantity: number }[];
+  },
+  quantities: Map<number, number>,
+  cardLast4: string,
+) {
+  if (existing.cardLast4 !== cardLast4) return false;
+  if (existing.items.length !== quantities.size) return false;
+  return existing.items.every(
+    (item) => quantities.get(item.productId) === item.quantity,
+  );
+}
 
-export async function createOrder(userId: number, input: CreateOrderInput) {
-  // 1. Junta itens repetidos: [{p1, 2}, {p1, 1}] → {p1: 3}
+export async function createOrder(
+  userId: number,
+  input: CreateOrderInput,
+  idempotencyKey?: string,
+) {
+  // Junta itens repetidos: [{1, 2}, {1, 1}] → {1 → 3}
   const quantities = new Map<number, number>();
   for (const item of input.items) {
     quantities.set(
@@ -35,77 +51,139 @@ export async function createOrder(userId: number, input: CreateOrderInput) {
   }
   const productIds = [...quantities.keys()];
 
-  const orderId = await db.transaction(async (tx) => {
-    // 2. Lê e TRAVA os produtos até o fim da transação.
-    //    Ordenar por id faz dois pedidos travarem as linhas na mesma ordem (evita deadlock).
-    const rows = await tx
-      .select()
-      .from(products)
-      .where(inArray(products.id, productIds))
-      .orderBy(asc(products.id))
-      .for("update");
+  const result = await db.transaction(
+    async (tx): Promise<CreateOrderResult> => {
+      // 1. preços do catálogo → 404 e total
+      const catalog = await tx
+        .select({
+          id: products.id,
+          name: products.id,
+          priceCents: products.priceCents,
+        })
+        .from(products)
+        .where(inArray(products.id, productIds));
 
-    // 3. Valida: todos existem? Tem estoque?
-    for (const id of productIds) {
-      const product = rows.find((p) => p.id === id);
-      if (!product) throw httpError(404, `Produto ${id} não encontrado`);
+      const productById = new Map(catalog.map((p) => [p.id, p]));
 
-      const quantity = quantities.get(id)!;
-      if (product.stock < quantity) {
-        throw httpError(
-          409,
-          `Estoque insuficiente para "${product.name}" (disponível: ${product.stock})`,
-        );
+      let totalCents = 0;
+      for (const [productId, quantity] of quantities) {
+        const product = productById.get(productId);
+        if (!product)
+          throw httpError(404, `Produto ${productId} não encontrado`);
+        totalCents += product.priceCents * quantity;
       }
-    }
 
-    // 4. O preço vem do BANCO, nunca do body. Senão o cliente escolheria quanto pagar.
-    const items = rows.map((product) => ({
-      productId: product.id,
-      quantity: quantities.get(product.id)!,
-      unitPriceCents: product.priceCents, // congela o preço do momento da compra
-    }));
-    const totalCents = items.reduce(
-      (sum, i) => sum + i.unitPriceCents * i.quantity,
-      0,
-    );
+      // 2. reivindica a chave criando o pedido PRIMEIRO.
+      // Um duplicado concorrente espera aqui, no índice UNIQUE, e nem chega no estoque
+      const [order] = await tx
+        .insert(orders)
+        .values({
+          userId,
+          status: "pending",
+          totalCents,
+          cardLast4: input.cardLast4,
+          idempotencyKey,
+        })
+        .returning({ id: orders.id });
 
-    // 5. Grava o pedido e os itens
-    const [order] = await tx
-      .insert(orders)
-      .values({ userId, totalCents, status: "completed" }) // passo 9: "pending" + publicar na fila
-      .returning({ id: orders.id });
+      if (!order) {
+        // 3. replay: o pedido original DESTE usuário com esta chave
+        const existing = await tx.query.orders.findFirst({
+          where: and(
+            eq(orders.userId, userId),
+            eq(orders.idempotencyKey, idempotencyKey!),
+          ),
+          columns: { id: true, cardLast4: true },
+          with: { items: { columns: { productId: true, quantity: true } } },
+        });
 
-    await tx
-      .insert(orderItems)
-      .values(items.map((i) => ({ ...i, orderId: order!.id })));
+        if (!existing || !isSameOrder(existing, quantities, input.cardLast4)) {
+          throw httpError(422, "Idempotency-Key já usada com outros dados");
+        }
 
-    // 6. Baixa o estoque. "stock - X" é calculado pelo Postgres, não pelo JS.
-    for (const item of items) {
-      await tx
-        .update(products)
-        .set({ stock: sql`${products.stock} - ${item.quantity}` })
-        .where(eq(products.id, item.productId));
-    }
-    // Passo 8: o estoque mudou → invalidar o cache desses produtos (depois do commit)
+        return { orderId: existing.id, replayed: true };
+      }
 
-    return order!.id;
-  }); // ← COMMIT aqui. Se algo lançou erro lá dentro → ROLLBACK
+      const orderId = order.id;
 
-  // Invalida apenas depois do COMMIT
-  await Promise.all([
-    invalidateProducts(productIds),
-    incrementPopularity(quantities),
-  ]);
+      // 4. trava SÓ o estoque, sempre na mesma ordem (evita deadlock), e valida
+      const stock = await tx
+        .select({
+          productId: inventory.productId,
+          onHand: inventory.onHand,
+          reserved: inventory.reserved,
+        })
+        .from(inventory)
+        .where(inArray(inventory.productId, productIds))
+        .orderBy(asc(inventory.productId))
+        .for("update");
 
-  return getOrderById(orderId);
+      const stockById = new Map(stock.map((s) => [s.productId, s]));
+
+      for (const [productId, quantity] of quantities) {
+        const s = stockById.get(productId);
+
+        const available = s ? s.onHand - s.reserved : 0;
+
+        if (available < quantity) {
+          const name = productById.get(productId)!.name;
+          throw httpError(
+            409,
+            `Estoque insuficiente para "${name}" (disponível: ${available})`,
+          );
+        }
+      }
+
+      // 5. itens, reserva, livro-caixa e histórico, na mesma transação
+      const items = [...quantities].map(([productId, quantity]) => ({
+        orderId,
+        productId,
+        quantity,
+        unitPriceCents: productById.get(productId)!.priceCents,
+      }));
+      await tx.insert(orderItems).values(items);
+
+      for (const [productId, quantity] of quantities) {
+        await tx
+          .update(inventory)
+          .set({ reserved: sql`${inventory.reserved} + ${quantity}` })
+          .where(eq(inventory.productId, productId));
+      }
+
+      const movements = [...quantities].map(([productId, quantity]) => ({
+        productId,
+        orderId,
+        type: "reserve" as const,
+        quantity,
+      }));
+      await tx.insert(stockMovements).values(movements);
+
+      await tx.insert(orderEvents).values({ orderId, status: "pending" });
+
+      return { orderId, replayed: false };
+    },
+  );
+
+  // depois do COMMIT, e só na primeira vez: um replay não é uma venda nova
+  if (!result.replayed) {
+    await incrementPopularity(quantities);
+  }
+
+  return result;
 }
 
 export async function listOrders(user: OrderUser) {
   return db.query.orders.findMany({
     where: user.role === "admin" ? undefined : eq(orders.userId, user.id),
     orderBy: [desc(orders.createdAt)],
-    with: orderWith,
+    with: {
+      user: { columns: { id: true, name: true } },
+      items: { with: { product: { columns: { id: true, name: true } } } },
+      events: {
+        columns: { status: true, createdAt: true },
+        orderBy: [asc(orderEvents.id)],
+      },
+    },
   });
 }
 
@@ -120,7 +198,14 @@ export async function getOrder(id: number, user: OrderUser) {
 async function getOrderById(id: number) {
   const order = await db.query.orders.findFirst({
     where: eq(orders.id, id),
-    with: orderWith,
+    with: {
+      user: { columns: { id: true, name: true } },
+      items: { with: { product: { columns: { id: true, name: true } } } },
+      events: {
+        columns: { status: true, createdAt: true },
+        orderBy: (e, { asc }) => [asc(e.id)],
+      },
+    },
   });
   if (!order) throw httpError(404, `Pedido ${id} não encontrado`);
   return order;

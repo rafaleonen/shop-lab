@@ -4,6 +4,8 @@ import {
   updateProductSchema,
   idParamsSchema,
   popularProductsQuerySchema,
+  restockSchema,
+  idempotencyKeySchema,
 } from "@shop/shared";
 import { requireAdmin } from "../../plugins/current-user";
 import {
@@ -14,6 +16,7 @@ import {
   deleteProduct,
   rebuildPopularity,
   listPopularProducts,
+  restockProduct,
 } from "./products.service";
 
 export async function productsRoutes(app: FastifyInstance) {
@@ -22,6 +25,17 @@ export async function productsRoutes(app: FastifyInstance) {
   app.get("/:id", async (request) => {
     const { id } = idParamsSchema.parse(request.params);
     return getProduct(id);
+  });
+
+  app.post("/:id/restock", { preHandler: requireAdmin }, async (request) => {
+    const { id } = idParamsSchema.parse(request.params);
+    const { quantity } = restockSchema.parse(request.body);
+
+    const idempotencyKey = idempotencyKeySchema.parse(
+      request.headers["idempotency-key"],
+    );
+
+    return restockProduct(id, quantity, idempotencyKey);
   });
 
   app.post("/", { preHandler: requireAdmin }, async (request, reply) => {

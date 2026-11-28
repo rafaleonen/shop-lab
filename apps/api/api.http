@@ -50,56 +50,51 @@ Content-Type: application/json
 DELETE {{api}}/products/6
 x-user-id: 3
 
-### Ana compra 2 teclados + 1 mouse → 201
+### Compra aprovada (Ana) → 201, status pending
 POST {{api}}/orders
-x-user-id: 1
 Content-Type: application/json
-
-{ "items": [{ "productId": 1, "quantity": 2 }, { "productId": 2, "quantity": 1 }] }
-
-### Bruno compra 1 headset → 201
-POST {{api}}/orders
-x-user-id: 2
-Content-Type: application/json
-
-{ "items": [{ "productId": 4, "quantity": 1 }] }
-
-### Webcam (estoque 0) → 409
-POST {{api}}/orders
-x-user-id: 1
-Content-Type: application/json
-
-{ "items": [{ "productId": 5, "quantity": 1 }] }
-
-### Produto inexistente → 404
-POST {{api}}/orders
-x-user-id: 1
-Content-Type: application/json
-
-{ "items": [{ "productId": 999, "quantity": 1 }] }
-
-### Sem itens → 400
-POST {{api}}/orders
-x-user-id: 1
-Content-Type: application/json
-
-{ "items": [] }
-
-### Sem usuário → 401
-GET {{api}}/orders
-
-### Ana vê só os dela
-GET {{api}}/orders
 x-user-id: 1
 
-### Carlos (admin) vê todos
-GET {{api}}/orders
+{ "items": [{ "productId": 1, "quantity": 2 }], "cardLast4": "0001" }
+
+### Sem cartão → 400
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+
+{ "items": [{ "productId": 1, "quantity": 1 }] }
+
+### Cartão inválido → 400
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+
+{ "items": [{ "productId": 1, "quantity": 1 }], "cardLast4": "9999" }
+
+### Disponível caiu 2
+GET {{api}}/products/1
+
+### Webcam sem estoque → 409
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+
+{ "items": [{ "productId": 5, "quantity": 1 }], "cardLast4": "0001" }
+
+### Repor webcam (admin) → disponível 3
+POST {{api}}/products/5/restock
+Content-Type: application/json
 x-user-id: 3
 
-### Ana tentando ver o pedido do Bruno → 403 (ajuste o id)
-GET {{api}}/orders/2
+{ "quantity": 3 }
+
+### Repor como customer → 403
+POST {{api}}/products/5/restock
+Content-Type: application/json
 x-user-id: 1
 
-### Pendência do passo 5: apagar produto que está num pedido → 409
-DELETE {{api}}/products/1
-x-user-id: 3
+{ "quantity": 3 }
+
+### Pedido com histórico
+GET {{api}}/orders/1
+x-user-id: 1

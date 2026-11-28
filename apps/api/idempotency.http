@@ -1,0 +1,129 @@
+### Reposição com chave → disponível +5
+POST {{api}}/products/2/restock
+Content-Type: application/json
+x-user-id: 3
+Idempotency-Key: restock-teste-0001
+
+{ "quantity": 5 }
+
+### Mesma chave, mesma operação → 200, disponível NÃO muda
+POST {{api}}/products/2/restock
+Content-Type: application/json
+x-user-id: 3
+Idempotency-Key: restock-teste-0001
+
+{ "quantity": 5 }
+
+### Mesma chave, quantidade diferente → 422
+POST {{api}}/products/2/restock
+Content-Type: application/json
+x-user-id: 3
+Idempotency-Key: restock-teste-0001
+
+{ "quantity": 7 }
+
+### Mesma chave, outro produto → 422
+POST {{api}}/products/3/restock
+Content-Type: application/json
+x-user-id: 3
+Idempotency-Key: restock-teste-0001
+
+{ "quantity": 5 }
+
+### Sem chave → soma toda vez (comportamento antigo)
+POST {{api}}/products/2/restock
+Content-Type: application/json
+x-user-id: 3
+
+{ "quantity": 1 }
+
+### Chave curta demais → 400
+POST {{api}}/products/2/restock
+Content-Type: application/json
+x-user-id: 3
+Idempotency-Key: abc
+
+{ "quantity": 1 }
+
+### Produto inexistente → 404
+POST {{api}}/products/999/restock
+Content-Type: application/json
+x-user-id: 3
+Idempotency-Key: restock-teste-0002
+
+{ "quantity": 1 }
+
+
+
+
+### Primeira compra com chave → 201
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+Idempotency-Key: checkout-teste-0001
+
+{ "items": [{ "productId": 2, "quantity": 1 }], "cardLast4": "0001" }
+
+### Mesma chave, mesma compra → 200 + Idempotent-Replayed: true, mesmo id
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+Idempotency-Key: checkout-teste-0001
+
+{ "items": [{ "productId": 2, "quantity": 1 }], "cardLast4": "0001" }
+
+### Mesma chave, outro cartão → 422
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+Idempotency-Key: checkout-teste-0001
+
+{ "items": [{ "productId": 2, "quantity": 1 }], "cardLast4": "0002" }
+
+### Mesma chave, outra quantidade → 422
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+Idempotency-Key: checkout-teste-0001
+
+{ "items": [{ "productId": 2, "quantity": 2 }], "cardLast4": "0001" }
+
+### Mesma chave, OUTRO usuário (Bruno) → 201, pedido novo (chave vale por usuário)
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 2
+Idempotency-Key: checkout-teste-0001
+
+{ "items": [{ "productId": 2, "quantity": 1 }], "cardLast4": "0001" }
+
+### Itens repetidos no body equivalem à soma → replay do primeiro? Não: quantidade 2 ≠ 1 → 422
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+Idempotency-Key: checkout-teste-0001
+
+{ "items": [{ "productId": 2, "quantity": 1 }, { "productId": 2, "quantity": 1 }], "cardLast4": "0001" }
+
+### 409 libera a chave: webcam sem estoque
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+Idempotency-Key: checkout-teste-0002
+
+{ "items": [{ "productId": 5, "quantity": 1 }], "cardLast4": "0001" }
+
+### ...repõe a webcam
+POST {{api}}/products/5/restock
+Content-Type: application/json
+x-user-id: 3
+Idempotency-Key: restock-webcam-0001
+
+{ "quantity": 1 }
+
+### ...mesma chave do 409 agora funciona → 201
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+Idempotency-Key: checkout-teste-0002
+
+{ "items": [{ "productId": 5, "quantity": 1 }], "cardLast4": "0001" }

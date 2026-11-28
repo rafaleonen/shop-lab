@@ -1,0 +1,2 @@
+ALTER TABLE "stock_movements" ADD COLUMN "idempotency_key" text;--> statement-breakpoint
+ALTER TABLE "stock_movements" ADD CONSTRAINT "stock_movements_idempotency_key_unique" UNIQUE("idempotency_key");

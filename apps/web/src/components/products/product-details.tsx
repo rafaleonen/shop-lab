@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import type { Product } from "@shop/shared";
+import { TEST_CARD_LABELS, TEST_CARDS, type Product } from "@shop/shared";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatPrice } from "@/utils/format";
 import { cookies } from "next/headers";
@@ -37,10 +37,12 @@ export async function ProductDetails({
       </p>
       <p className="mt-4 text-xl">{formatPrice(product.priceCents)}</p>
       <p
-        data-stock={product.stock !== 0}
+        data-stock={product.available !== 0}
         className="text-sm data-[stock=false]:text-red-400 data-[stock=true]:text-green-400"
       >
-        {product.stock > 0 ? `${product.stock} em estoque` : "Sem estoque"}
+        {product.available > 0
+          ? `${product.available} em estoque`
+          : "Sem estoque"}
       </p>
 
       {error && (
@@ -60,6 +62,12 @@ export async function ProductDetails({
           className="mt-6 flex items-center gap-2"
         >
           <input
+            type="hidden"
+            name="idempotencyKey"
+            value={crypto.randomUUID()}
+          />
+
+          <input
             type="number"
             name="quantity"
             defaultValue={1}
@@ -67,6 +75,22 @@ export async function ProductDetails({
             max={99}
             className="w-20 rounded border px-2 py-1"
           />
+
+          <label>
+            Cartão de teste
+            <select name="cardLast4" defaultValue="0001">
+              {TEST_CARDS.map((card) => (
+                <option key={card} value={card}>
+                  Final {card}: {TEST_CARD_LABELS[card]}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <p>
+            0001 [Aprovado] | 0002 [Recusado (sem saldo)] | 0003 [Gateway
+            instável (aprova na 3ª tentativa)] | 0004 [Gateway fora do ar]
+          </p>
           <button
             type="submit"
             className="rounded bg-zinc-900 px-4 py-1 text-white"

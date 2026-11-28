@@ -1,8 +1,18 @@
-import { db, products, eq, asc, orderItems, sql } from "@shop/db";
+import {
+  db,
+  products,
+  eq,
+  asc,
+  orderItems,
+  sql,
+  inventory,
+  stockMovements,
+} from "@shop/db";
 import type {
   CreateProductInput,
   UpdateProductInput,
   PopularProduct,
+  Product,
 } from "@shop/shared";
 import { httpError } from "../../errors/http-error";
 import { redis, getOrSet } from "../../lib/redis";
@@ -21,27 +31,125 @@ export async function invalidateProducts(ids: number[]) {
   }
 }
 
+const availableSql = sql<number>`coalesce(${inventory.onHand} - ${inventory.reserved}, 0)`;
+
 export async function listProducts() {
-  return db.select().from(products).orderBy(asc(products.id));
+  return db
+    .select({
+      id: products.id,
+      name: products.name,
+      description: products.description,
+      priceCents: products.priceCents,
+      updatedAt: products.updatedAt,
+      available: availableSql,
+    })
+    .from(products)
+    .leftJoin(inventory, eq(inventory.productId, products.id))
+    .orderBy(asc(products.id));
+}
+
+async function getAvailable(productId: number): Promise<number> {
+  const [row] = await db
+    .select({ available: availableSql })
+    .from(inventory)
+    .where(eq(inventory.productId, productId));
+  return row?.available ?? 0;
 }
 
 export async function getProduct(id: number) {
   // A busca no banco virou a função que só roda no miss
-  return getOrSet(productCacheKey(id), PRODUCT_TTL_SECONDS, async () => {
-    const [product] = await db
-      .select()
-      .from(products)
-      .where(eq(products.id, id))
-      .limit(1);
-    if (!product) throw httpError(404, `Produto ${id} não encontrado`);
-    return product;
-  });
+  const catalog = await getOrSet(
+    productCacheKey(id),
+    PRODUCT_TTL_SECONDS,
+    async () => {
+      const [product] = await db
+        .select()
+        .from(products)
+        .where(eq(products.id, id))
+        .limit(1);
+      if (!product) throw httpError(404, `Produto ${id} não encontrado`);
+      return product;
+    },
+  );
+
+  const available = await getAvailable(id);
+
+  return { ...catalog, available };
 }
 
+// cria o produto e o estoque na mesma transação
 export async function createProduct(input: CreateProductInput) {
-  // Produto novo não está no cache, então não há o que invalidar
-  const [product] = await db.insert(products).values(input).returning();
-  return product;
+  const { stock, ...catalog } = input;
+
+  const productId = await db.transaction(async (tx) => {
+    // Produto novo não está no cache, então não há o que invalidar
+    const [product] = await tx
+      .insert(products)
+      .values(catalog)
+      .returning({ id: products.id });
+    const id = product!.id;
+
+    await tx.insert(inventory).values({ productId: id, onHand: stock });
+
+    if (stock > 0) {
+      await tx
+        .insert(stockMovements)
+        .values({ productId: id, type: "restock", quantity: stock });
+    }
+
+    return id;
+  });
+
+  return getProduct(productId);
+}
+
+// reposição de estoque
+export async function restockProduct(
+  id: number,
+  quantity: number,
+  idempotencyKey?: string,
+) {
+  await db.transaction(async (tx) => {
+    // 1. o produto existe? (sem isso, o INSERT abaixo daria erro de FK → 500)
+    const [exists] = await tx
+      .select({ productId: inventory.productId })
+      .from(inventory)
+      .where(eq(inventory.productId, id));
+    if (!exists) throw httpError(404, "Produto não encontrado");
+
+    // 2. registra a operação PRIMEIRO: a UNIQUE é a trava entre instâncias.
+    // Se outra transação estiver gravando a mesma chave, esta ESPERA ela terminar.
+    const [movement] = await tx
+      .insert(stockMovements)
+      .values({ productId: id, type: "restock", quantity, idempotencyKey })
+      .onConflictDoNothing({ target: stockMovements.idempotencyKey })
+      .returning({ id: stockMovements.id });
+
+    if (!movement) {
+      // 3. chave já usada → é um replay. Confere se é a MESMA operação
+      const [previous] = await tx
+        .select({
+          productId: stockMovements.productId,
+          quantity: stockMovements.quantity,
+        })
+        .from(stockMovements)
+        .where(eq(stockMovements.idempotencyKey, idempotencyKey!));
+
+      if (previous?.productId !== id || previous.quantity !== quantity) {
+        throw httpError(422, "Idempotency-Key já usada com outros dados");
+      }
+
+      return; // mesma operação, não soma nada
+    }
+
+    // 4. primeira vez com esta chave (ou sem chave): aplica a soma, atomicamente
+    await tx
+      .update(inventory)
+      .set({ onHand: sql`${inventory} + ${quantity}` })
+      .where(eq(inventory.productId, id));
+  });
+
+  return getProduct(id); // primeira vez ou replay: devolve o estado atual
 }
 
 export async function updateProduct(id: number, input: UpdateProductInput) {
@@ -185,9 +293,12 @@ export async function listPopularProducts(
 
   // Os dados de cada produto vêm do cache product:<id> do passo 8
   return Promise.all(
-    ranking.map(async ({ productId, sold }) => ({
-      ...(await getProduct(productId)),
-      sold,
-    })),
+    ranking.map(async ({ productId, sold }) => {
+      const product = await getProduct(productId);
+      return {
+        ...product,
+        sold,
+      };
+    }),
   );
 }

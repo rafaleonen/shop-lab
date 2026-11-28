@@ -19,11 +19,11 @@ export async function PopularProductList() {
             <h2 className="font-medium text-2xl">{product.name}</h2>
             <p className="text-zinc-100">{formatPrice(product.priceCents)}</p>
             <p
-              data-stock={product.stock !== 0}
+              data-stock={product.available !== 0}
               className="text-sm data-[stock=false]:text-red-400 data-[stock=true]:text-green-400"
             >
-              {product.stock > 0
-                ? `${product.stock} em estoque`
+              {product.available > 0
+                ? `${product.available} em estoque`
                 : "Sem estoque"}
             </p>
             {product.sold !== undefined && (

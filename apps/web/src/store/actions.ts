@@ -17,12 +17,16 @@ export async function selectUser(formData: FormData) {
 }
 
 export async function buyProduct(productId: number, formData: FormData) {
-  const quantity = Number(formData.get("quantity"));
-
   try {
     await apiFetch("/orders", {
       method: "POST",
-      body: JSON.stringify({ items: [{ productId, quantity }] }),
+      headers: {
+        "Idempotency-Key": String(formData.get("idempotencyKey") ?? ""),
+      },
+      body: JSON.stringify({
+        items: [{ productId, quantity: Number(formData.get("quantity") ?? 1) }],
+        cardLast4: String(formData.get("cardLast4") ?? ""),
+      }),
     });
   } catch (error) {
     if (error instanceof ApiError) {

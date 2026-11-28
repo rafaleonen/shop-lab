@@ -1,13 +1,19 @@
 import { apiFetch } from "@/lib/api";
-import { formatPrice } from "@/utils/format";
+import { formatPrice, formatStatus } from "@/utils/format";
+import { OrderStatus } from "@shop/shared";
 import { cookies } from "next/headers";
 
 type Order = {
   id: number;
-  status: string;
+  status: OrderStatus;
   totalCents: number;
   createdAt: string;
+  cardLast4: string;
   user: { id: number; name: string };
+  events: {
+    status: OrderStatus;
+    createdAt: string;
+  }[];
   items: {
     id: number;
     quantity: number;
@@ -57,6 +63,21 @@ export async function OrderList() {
                 </li>
               ))}
             </ul>
+
+            <p>Cartão final {order.cardLast4}</p>
+            <p>
+              Status: <strong>{formatStatus(order.status)}</strong>
+            </p>
+
+            <ol>
+              {order.events.map((event, i) => (
+                <li key={i}>
+                  {formatStatus(event.status)} ·{" "}
+                  {new Date(event.createdAt).toLocaleString("pt-BR")}
+                </li>
+              ))}
+            </ol>
+
             <p className="mt-2 font-semibold">
               Total: {formatPrice(order.totalCents)}
             </p>

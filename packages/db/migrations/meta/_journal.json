@@ -8,6 +8,27 @@
       "when": 1795551288556,
       "tag": "0000_lyrical_moira_mactaggert",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795875683829,
+      "tag": "0001_youthful_sentinels",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795881051877,
+      "tag": "0002_good_sauron",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795883710292,
+      "tag": "0003_clear_darkstar",
+      "breakpoints": true
     }
   ]
 }
