@@ -1,0 +1,20 @@
+{
+  "name": "@shop/payment",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --import tsx --import ./src/instrumentation.ts src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@shop/telemetry": "workspace:*",
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@shop/tsconfig": "workspace:*",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15"
+  }
+}

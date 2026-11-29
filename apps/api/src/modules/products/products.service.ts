@@ -7,12 +7,16 @@ import {
   sql,
   inventory,
   stockMovements,
+  inArray,
+  orders,
 } from "@shop/db";
-import type {
-  CreateProductInput,
-  UpdateProductInput,
-  PopularProduct,
-  Product,
+import {
+  type CreateProductInput,
+  type UpdateProductInput,
+  type PopularProduct,
+  type Product,
+  SOLD_ORDER_STATUSES,
+  POPULAR_PRODUCTS_KEY,
 } from "@shop/shared";
 import { httpError } from "../../errors/http-error";
 import { redis, getOrSet } from "../../lib/redis";
@@ -189,7 +193,7 @@ export async function deleteProduct(id: number) {
   }
 
   await invalidateProducts([id]); // Só chega aqui se apagou de verdade
-  await redis.zrem(POPULAR_KEY, id).catch(() => {}); // Remove da lista
+  await redis.zrem(POPULAR_PRODUCTS_KEY, id).catch(() => {}); // Remove da lista
 }
 
 // 23503 = foreign_key_violation no Postgres.
@@ -199,34 +203,20 @@ function pgErrorCode(error: unknown): string | undefined {
   return e?.code ?? e?.cause?.code;
 }
 
-const POPULAR_KEY = "products:popular"; // Sorted Set: membro = id, score = unidades vendidas. Sem TTL.
-
-/**
- * Script Lua: incrementa os scores SÓ SE a chave existir.
- * ARGV vem em pares: [quantidade1, id1, quantidade2, id2, ...]
- */
-const INCREMENT_IF_EXISTS = `
-if redis.call("EXISTS", KEYS[1]) == 0 then
-  return 0
-end
-for i = 1, #ARGV, 2 do
-  redis.call("ZINCRBY", KEYS[1], ARGV[i], ARGV[i + 1])
-end
-return 1
-`;
-
 // A fonte da verdade: quantas unidades de cada produto já foram vendidas.
 // LEFT JOIN para incluir também quem nunca vendeu (score 0).
 async function loadSalesFromDb() {
   return db
     .select({
       productId: products.id,
-      sold: sql<number>`coalesce(sum(${orderItems.quantity}), 0)`.mapWith(
+      // FILTER: soma só os itens de pedidos pagos, sem perder produtos com 0 vendas
+      sold: sql<number>`coalesce(sum(${orderItems.quantity}) filter (where ${inArray(orders.status, [...SOLD_ORDER_STATUSES])}), 0)`.mapWith(
         Number,
       ),
     })
     .from(products)
     .leftJoin(orderItems, eq(orderItems.productId, products.id))
+    .leftJoin(orders, eq(orders.id, orderItems.orderId))
     .groupBy(products.id);
 }
 
@@ -234,25 +224,16 @@ export async function rebuildPopularity() {
   const rows = await loadSalesFromDb();
 
   // MULTI: DEL + ZADD aplicados juntos. Ninguém lê o ranking "pela metade".
-  const tx = redis.multi().del(POPULAR_KEY);
+  const tx = redis.multi().del(POPULAR_PRODUCTS_KEY);
   if (rows.length > 0) {
-    tx.zadd(POPULAR_KEY, ...rows.flatMap((r) => [r.sold, r.productId]));
+    tx.zadd(
+      POPULAR_PRODUCTS_KEY,
+      ...rows.flatMap((r) => [r.sold, r.productId]),
+    );
   }
   await tx.exec();
 
   trace.getActiveSpan()?.setAttribute("popular.rebuilt", true);
-}
-
-export async function incrementPopularity(quantities: Map<number, number>) {
-  const args = [...quantities].flatMap(([productId, quantity]) => [
-    quantity,
-    productId,
-  ]);
-  try {
-    await redis.eval(INCREMENT_IF_EXISTS, 1, POPULAR_KEY, ...args);
-  } catch {
-    // Redis fora: quando voltar, a próxima leitura reconstrói a partir do banco
-  }
 }
 
 export async function listPopularProducts(
@@ -261,13 +242,13 @@ export async function listPopularProducts(
   let ranking: { productId: number; sold: number }[];
 
   try {
-    if (!(await redis.exists(POPULAR_KEY))) {
+    if (!(await redis.exists(POPULAR_PRODUCTS_KEY))) {
       await rebuildPopularity();
     }
 
     // Do maior score para o menor, a partir de 1 (só quem vendeu), no máximo `limit`
     const raw = await redis.zrange(
-      POPULAR_KEY,
+      POPULAR_PRODUCTS_KEY,
       "+inf",
       1,
       "BYSCORE",

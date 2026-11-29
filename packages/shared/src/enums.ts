@@ -15,6 +15,12 @@ export const ORDER_STATUSES = [
 export const orderStatusSchema = z.enum(ORDER_STATUSES);
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 
+export const SOLD_ORDER_STATUSES = [
+  "paid",
+  "shipped",
+  "delivered",
+] as const satisfies readonly OrderStatus[];
+
 // tipos de movimentação do livro-caixa de estoque
 export const STOCK_MOVEMENT_TYPES = [
   "restock",

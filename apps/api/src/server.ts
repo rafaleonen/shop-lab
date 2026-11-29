@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import { getChannel } from "./lib/rabbit";
 import { ZodError } from "@shop/shared";
 import { usersRoutes } from "./modules/users/users.routes";
 import { currentUserPlugin } from "./plugins/current-user";
@@ -26,6 +27,8 @@ await app.register(currentUserPlugin);
 await app.register(usersRoutes, { prefix: "/users" });
 await app.register(productsRoutes, { prefix: "/products" });
 await app.register(ordersRoutes, { prefix: "/orders" });
+
+await getChannel();
 
 const port = Number(process.env.PORT ?? 8080);
 await app.listen({ port, host: "0.0.0.0" });

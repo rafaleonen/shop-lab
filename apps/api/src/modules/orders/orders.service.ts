@@ -13,9 +13,13 @@ import {
   orderEvents,
   and,
 } from "@shop/db";
-import type { CreateOrderInput } from "@shop/shared";
+import {
+  QUEUES,
+  type CreateOrderInput,
+  type OrderCreatedMessage,
+} from "@shop/shared";
 import { httpError } from "../../errors/http-error";
-import { incrementPopularity } from "../products/products.service";
+import { publish } from "../../lib/rabbit";
 
 type OrderUser = { id: number; role: "customer" | "admin" };
 type CreateOrderResult = { orderId: number; replayed: boolean };
@@ -166,7 +170,17 @@ export async function createOrder(
 
   // depois do COMMIT, e só na primeira vez: um replay não é uma venda nova
   if (!result.replayed) {
-    await incrementPopularity(quantities);
+    const message: OrderCreatedMessage = { orderId: result.orderId };
+    try {
+      await publish(QUEUES.ORDER_CREATED, message);
+    } catch (error) {
+      // dual write: o pedido existe, mas o worker não vai saber dele.
+      // Fica pending. A solução de produção seria o Outbox Pattern.
+      console.error(
+        `[orders] pedido ${result.orderId} ficou pending: falha ao publicar`,
+        error,
+      );
+    }
   }
 
   return result;

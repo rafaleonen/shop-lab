@@ -1,0 +1,76 @@
+@payment = http://localhost:8081
+
+### Health
+GET {{payment}}/health
+
+### 0001 → 201 aprovado
+POST {{payment}}/charges
+Content-Type: application/json
+Idempotency-Key: order-teste-0001
+
+{ "orderId": 1, "amountCents": 34990, "cardLast4": "0001" }
+
+### Replay → 201, MESMO id + Idempotent-Replayed: true
+POST {{payment}}/charges
+Content-Type: application/json
+Idempotency-Key: order-teste-0001
+
+{ "orderId": 1, "amountCents": 34990, "cardLast4": "0001" }
+
+### Mesma chave, outro valor → 422
+POST {{payment}}/charges
+Content-Type: application/json
+Idempotency-Key: order-teste-0001
+
+{ "orderId": 1, "amountCents": 1, "cardLast4": "0001" }
+
+### 0002 → 402 recusado (insufficient_funds)
+POST {{payment}}/charges
+Content-Type: application/json
+Idempotency-Key: order-teste-0002
+
+{ "orderId": 2, "amountCents": 5000, "cardLast4": "0002" }
+
+### Replay do recusado → 402 de novo (nunca vira sucesso)
+POST {{payment}}/charges
+Content-Type: application/json
+Idempotency-Key: order-teste-0002
+
+{ "orderId": 2, "amountCents": 5000, "cardLast4": "0002" }
+
+### 0003 → rode 4 vezes: 503, 503, 201, 201 (replay)
+POST {{payment}}/charges
+Content-Type: application/json
+Idempotency-Key: order-teste-0003
+
+{ "orderId": 3, "amountCents": 7000, "cardLast4": "0003" }
+
+### 0004 → 503 sempre
+POST {{payment}}/charges
+Content-Type: application/json
+Idempotency-Key: order-teste-0004
+
+{ "orderId": 4, "amountCents": 9000, "cardLast4": "0004" }
+
+### Cartão desconhecido → 402 card_not_supported
+POST {{payment}}/charges
+Content-Type: application/json
+Idempotency-Key: order-teste-9999
+
+{ "orderId": 5, "amountCents": 1000, "cardLast4": "9999" }
+
+### Sem chave → 400
+POST {{payment}}/charges
+Content-Type: application/json
+
+{ "orderId": 6, "amountCents": 1000, "cardLast4": "0001" }
+
+### Body inválido → 400
+POST {{payment}}/charges
+Content-Type: application/json
+Idempotency-Key: order-teste-invalido
+
+{ "orderId": "abc", "amountCents": -5, "cardLast4": "12" }
+
+### Cobranças finalizadas (as 503 não aparecem)
+GET {{payment}}/charges
