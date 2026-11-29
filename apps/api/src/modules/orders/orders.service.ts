@@ -18,8 +18,8 @@ import {
   type CreateOrderInput,
   type OrderCreatedMessage,
 } from "@shop/shared";
-import { httpError } from "../../errors/http-error";
-import { publish } from "../../lib/rabbit";
+import { httpError } from "../../errors/http-error.ts";
+import { publish } from "../../lib/rabbit.ts";
 
 type OrderUser = { id: number; role: "customer" | "admin" };
 type CreateOrderResult = { orderId: number; replayed: boolean };
@@ -61,7 +61,7 @@ export async function createOrder(
       const catalog = await tx
         .select({
           id: products.id,
-          name: products.id,
+          name: products.name,
           priceCents: products.priceCents,
         })
         .from(products)

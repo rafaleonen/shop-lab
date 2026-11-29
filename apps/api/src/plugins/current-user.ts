@@ -1,7 +1,7 @@
 import fp from "fastify-plugin";
 import type { FastifyRequest } from "fastify";
 import { db, users, eq } from "@shop/db";
-import { httpError } from "../errors/http-error";
+import { httpError } from "../errors/http-error.ts";
 
 type CurrentUser = typeof users.$inferSelect;
 

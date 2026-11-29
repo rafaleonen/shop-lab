@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import { ZodError } from "zod";
-import { chargesRoutes } from "./modules/charges/charges.routes";
+import { chargesRoutes } from "./modules/charges/charges.routes.ts";
 
 const app = Fastify({ logger: true });
 

@@ -1,6 +1,6 @@
 // popularity.ts — MOVA para cá o incrementPopularity e o Lua que você escreveu no passo 9
 import { POPULAR_PRODUCTS_KEY } from "@shop/shared";
-import { redis } from "../lib/redis";
+import { redis } from "../lib/redis.ts";
 
 const INCREMENT_IF_EXISTS = `
 if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end

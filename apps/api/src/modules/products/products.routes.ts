@@ -7,7 +7,7 @@ import {
   restockSchema,
   idempotencyKeySchema,
 } from "@shop/shared";
-import { requireAdmin } from "../../plugins/current-user";
+import { requireAdmin } from "../../plugins/current-user.ts";
 import {
   listProducts,
   getProduct,
@@ -17,7 +17,7 @@ import {
   rebuildPopularity,
   listPopularProducts,
   restockProduct,
-} from "./products.service";
+} from "./products.service.ts";
 
 export async function productsRoutes(app: FastifyInstance) {
   app.get("/", async () => listProducts());

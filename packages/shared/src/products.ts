@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const idempotencyKeySchema = z.string().min(8).max(255).optional();
+export const idempotencyKeySchema = z.string().min(3).max(255).optional();
 
 // Formato que a API devolve
 export const productSchema = z.object({

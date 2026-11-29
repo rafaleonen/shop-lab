@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { trace } from "@opentelemetry/api";
-import { httpError } from "../../errors/http-error";
-import type { CreateChargeInput } from "./charges.schemas";
+import { httpError } from "../../errors/http-error.ts";
+import type { CreateChargeInput } from "./charges.schemas.ts";
 
 export type Charge = {
   id: string;

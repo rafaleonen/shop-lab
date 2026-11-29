@@ -18,8 +18,8 @@ import {
   SOLD_ORDER_STATUSES,
   POPULAR_PRODUCTS_KEY,
 } from "@shop/shared";
-import { httpError } from "../../errors/http-error";
-import { redis, getOrSet } from "../../lib/redis";
+import { httpError } from "../../errors/http-error.ts";
+import { redis, getOrSet } from "../../lib/redis.ts";
 import { trace } from "@opentelemetry/api";
 
 const PRODUCT_TTL_SECONDS = 60 * 30; // 30min

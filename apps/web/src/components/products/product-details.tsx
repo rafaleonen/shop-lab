@@ -20,12 +20,14 @@ export async function ProductDetails({
   try {
     product = await apiFetch<Product>(`/products/${id}`);
   } catch (error) {
+    console.log(error);
     // 404 (não existe) e 400 (id inválido, ex.: /products/abc) viram a página 404 do Next
     if (
       error instanceof ApiError &&
-      (error.status === 404 || error.status === 400)
-    )
+      (error.status === 404 || error.status === 400 || error.status === 422)
+    ) {
       notFound();
+    }
     throw error;
   }
 
@@ -44,41 +46,45 @@ export async function ProductDetails({
           ? `${product.available} em estoque`
           : "Sem estoque"}
       </p>
-
       {error && (
         <p className="mt-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </p>
       )}
-
+      <div className="h-px w-[97%] bg-white mx-auto my-6" />
       {!hasUser ? (
-        <p className="mt-6 text-sm text-zinc-500">
+        <p className="text-sm text-zinc-500">
           Escolha um usuário no topo para comprar.
         </p>
       ) : (
         // .bind fixa o productId como 1º argumento da Server Action
         <form
           action={buyProduct.bind(null, product.id)}
-          className="mt-6 flex items-center gap-2"
+          className="flex gap-4 flex-col"
         >
           <input
             type="hidden"
             name="idempotencyKey"
             value={crypto.randomUUID()}
           />
-
-          <input
-            type="number"
-            name="quantity"
-            defaultValue={1}
-            min={1}
-            max={99}
-            className="w-20 rounded border px-2 py-1"
-          />
-
-          <label>
-            Cartão de teste
-            <select name="cardLast4" defaultValue="0001">
+          <label className="flex items-center gap-2 w-min">
+            Quantidade:
+            <input
+              type="number"
+              name="quantity"
+              defaultValue={1}
+              min={1}
+              max={99}
+              className="w-20 rounded border px-2 py-1"
+            />
+          </label>
+          <label className="flex items-center mt-2 gap-2">
+            Cartão de teste:
+            <select
+              name="cardLast4"
+              className="bg-gray-600 border border-white p-2"
+              defaultValue="0001"
+            >
               {TEST_CARDS.map((card) => (
                 <option key={card} value={card}>
                   Final {card}: {TEST_CARD_LABELS[card]}
@@ -86,14 +92,10 @@ export async function ProductDetails({
               ))}
             </select>
           </label>
-
-          <p>
-            0001 [Aprovado] | 0002 [Recusado (sem saldo)] | 0003 [Gateway
-            instável (aprova na 3ª tentativa)] | 0004 [Gateway fora do ar]
-          </p>
+          <div className="h-px w-[97%] bg-white mx-auto my-2" />
           <button
             type="submit"
-            className="rounded bg-zinc-900 px-4 py-1 text-white"
+            className="rounded bg-zinc-900 px-4 py-1 text-white w-min mx-auto"
           >
             Comprar
           </button>

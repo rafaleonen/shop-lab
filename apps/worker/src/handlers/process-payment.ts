@@ -18,8 +18,8 @@ import {
   QUEUES,
   orderCreatedMessageSchema,
 } from "@shop/shared";
-import { chargeOrder } from "../services/payment-client";
-import { incrementPopularity } from "../services/popularity";
+import { chargeOrder } from "../services/payment-client.ts";
+import { incrementPopularity } from "../services/popularity.ts";
 
 type Outcome = "done" | "retry" | "dead_letter";
 

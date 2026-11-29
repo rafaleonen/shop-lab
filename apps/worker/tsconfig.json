@@ -1,1 +1,8 @@
-{ "extends": "@shop/tsconfig/node.json", "include": ["src"] }
+{
+  "extends": "@shop/tsconfig/node.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["src"]
+}

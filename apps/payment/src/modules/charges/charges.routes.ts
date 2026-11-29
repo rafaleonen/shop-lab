@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import { createChargeSchema, idempotencyKeySchema } from "./charges.schemas";
-import { createCharge, listCharges } from "./charges.service";
+import { createChargeSchema, idempotencyKeySchema } from "./charges.schemas.ts";
+import { createCharge, listCharges } from "./charges.service.ts";
 
 export async function chargesRoutes(app: FastifyInstance) {
   app.post("/", async (request, reply) => {

@@ -20,3 +20,13 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
 export function formatStatus(status: OrderStatus) {
   return STATUS_LABELS[status];
 }
+
+const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "medium",
+  timeZone: "America/Sao_Paulo",
+});
+
+export function formatDateTime(iso: string) {
+  return dateTimeFormatter.format(new Date(iso));
+}

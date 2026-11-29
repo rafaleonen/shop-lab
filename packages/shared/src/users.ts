@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { roleSchema } from "./enums";
+import { roleSchema } from "./enums.ts";
 
 export const userSchema = z.object({
   id: z.number().int().positive(),

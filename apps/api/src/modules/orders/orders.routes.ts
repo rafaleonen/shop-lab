@@ -4,8 +4,8 @@ import {
   idempotencyKeySchema,
   idParamsSchema,
 } from "@shop/shared";
-import { getUser } from "../../plugins/current-user";
-import { createOrder, listOrders, getOrder } from "./orders.service";
+import { getUser } from "../../plugins/current-user.ts";
+import { createOrder, listOrders, getOrder } from "./orders.service.ts";
 
 export async function ordersRoutes(app: FastifyInstance) {
   app.post("/", async (request, reply) => {

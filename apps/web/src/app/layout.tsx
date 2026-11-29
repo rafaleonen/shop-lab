@@ -63,6 +63,7 @@ async function UserSwitcher() {
         id="userId"
         name="userId"
         defaultValue={currentId}
+        key={currentId}
         className="rounded border px-2 py-1 bg-gray-600"
       >
         <option value="">(anônimo)</option>

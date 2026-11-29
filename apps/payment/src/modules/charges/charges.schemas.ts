@@ -9,4 +9,4 @@ export const createChargeSchema = z.object({
 export type CreateChargeInput = z.infer<typeof createChargeSchema>;
 
 // aqui a chave é OBRIGATÓRIA: cobrança sem chave é perigosa demais
-export const idempotencyKeySchema = z.string().min(8).max(255);
+export const idempotencyKeySchema = z.string().min(3).max(255);

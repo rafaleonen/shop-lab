@@ -1,10 +1,10 @@
 import Fastify from "fastify";
-import { getChannel } from "./lib/rabbit";
+import { getChannel } from "./lib/rabbit.ts";
 import { ZodError } from "@shop/shared";
-import { usersRoutes } from "./modules/users/users.routes";
-import { currentUserPlugin } from "./plugins/current-user";
-import { productsRoutes } from "./modules/products/products.routes";
-import { ordersRoutes } from "./modules/orders/orders.routes";
+import { usersRoutes } from "./modules/users/users.routes.ts";
+import { currentUserPlugin } from "./plugins/current-user.ts";
+import { productsRoutes } from "./modules/products/products.routes.ts";
+import { ordersRoutes } from "./modules/orders/orders.routes.ts";
 
 const app = Fastify({ logger: true });
 
