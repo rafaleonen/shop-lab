@@ -14,16 +14,14 @@ import {
   type CreateProductInput,
   type UpdateProductInput,
   type PopularProduct,
-  type Product,
   SOLD_ORDER_STATUSES,
   POPULAR_PRODUCTS_KEY,
+  PRODUCT_TTL_SECONDS,
+  productCacheKey,
 } from "@shop/shared";
 import { httpError } from "../../errors/http-error.ts";
 import { redis, getOrSet } from "../../lib/redis.ts";
 import { trace } from "@opentelemetry/api";
-
-const PRODUCT_TTL_SECONDS = 60 * 30; // 30min
-const productCacheKey = (id: number) => `product:${id}`; // Key product:id
 
 // Usado aqui e pelo orders.service
 export async function invalidateProducts(ids: number[]) {

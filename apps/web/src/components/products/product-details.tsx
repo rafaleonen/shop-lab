@@ -3,7 +3,9 @@ import { TEST_CARD_LABELS, TEST_CARDS, type Product } from "@shop/shared";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatPrice } from "@/utils/format";
 import { cookies } from "next/headers";
-import { buyProduct } from "@/store/actions";
+import { io } from "next/cache";
+import { buyProduct } from "@/store/actions/product";
+import { addToCart } from "@/store/actions/cart";
 
 export async function ProductDetails({
   params,
@@ -30,6 +32,11 @@ export async function ProductDetails({
     }
     throw error;
   }
+
+  // a chave precisa ser nova a cada request: io() exclui o que vem depois
+  // do prerender (build/prefetch), onde um valor aleatório seria "congelado"
+  await io();
+  const idempotencyKey = crypto.randomUUID();
 
   return (
     <>
@@ -60,45 +67,58 @@ export async function ProductDetails({
         // .bind fixa o productId como 1º argumento da Server Action
         <form
           action={buyProduct.bind(null, product.id)}
-          className="flex gap-4 flex-col"
+          className="flex gap-4 flex-col px-4"
         >
-          <input
-            type="hidden"
-            name="idempotencyKey"
-            value={crypto.randomUUID()}
-          />
-          <label className="flex items-center gap-2 w-min">
-            Quantidade:
-            <input
-              type="number"
-              name="quantity"
-              defaultValue={1}
-              min={1}
-              max={99}
-              className="w-20 rounded border px-2 py-1"
-            />
-          </label>
-          <label className="flex items-center mt-2 gap-2">
-            Cartão de teste:
-            <select
-              name="cardLast4"
-              className="bg-gray-600 border border-white p-2"
-              defaultValue="0001"
+          <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 w-min">
+              Quantidade:
+              <input
+                type="number"
+                name="quantity"
+                defaultValue={1}
+                min={1}
+                max={99}
+                className="w-20 rounded border px-2 py-1"
+              />
+            </label>
+
+            <button
+              type="submit"
+              formAction={addToCart.bind(null, product.id)}
+              disabled={product.available === 0}
+              className="rounded border px-4 py-1 cursor-pointer"
             >
-              {TEST_CARDS.map((card) => (
-                <option key={card} value={card}>
-                  Final {card}: {TEST_CARD_LABELS[card]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="h-px w-[97%] bg-white mx-auto my-2" />
-          <button
-            type="submit"
-            className="rounded bg-zinc-900 px-4 py-1 text-white w-min mx-auto"
-          >
-            Comprar
-          </button>
+              Adicionar ao carrinho
+            </button>
+          </div>
+
+          <div className="h-px w-full bg-white mx-auto my-2" />
+
+          <div className="gap-4 flex items-center justify-between w-full">
+            <label className="flex items-center mt-2 gap-2">
+              Cartão de teste:
+              <select
+                name="cardLast4"
+                className="bg-gray-600 border border-white p-2"
+                defaultValue="0001"
+              >
+                {TEST_CARDS.map((card) => (
+                  <option key={card} value={card}>
+                    Final {card}: {TEST_CARD_LABELS[card]}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              type="submit"
+              className="rounded bg-zinc-900 px-4 py-1 text-white cursor-pointer"
+            >
+              Comprar Agora
+            </button>
+          </div>
         </form>
       )}
     </>

@@ -4,9 +4,10 @@ import "./globals.css";
 import { apiFetch } from "@/lib/api";
 import { cookies } from "next/headers";
 import { User } from "@shop/shared";
-import { selectUser } from "@/store/actions";
+import { selectUser } from "@/store/actions/user";
 import Link from "next/link";
 import { Suspense } from "react";
+import { CartLink } from "@/components/cart/cart-link";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -40,6 +41,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/products/popular" className="text-sm hover:underline">
               Mais vendidos
             </Link>
+            <Suspense
+              fallback={
+                <Link href="/cart" className="text-sm hover:underline">
+                  Meu carrinho
+                </Link>
+              }
+            >
+              <CartLink />
+            </Suspense>
           </nav>
           <Suspense fallback={<span className="text-sm">Carregando...</span>}>
             <UserSwitcher />

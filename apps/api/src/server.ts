@@ -5,6 +5,7 @@ import { usersRoutes } from "./modules/users/users.routes.ts";
 import { currentUserPlugin } from "./plugins/current-user.ts";
 import { productsRoutes } from "./modules/products/products.routes.ts";
 import { ordersRoutes } from "./modules/orders/orders.routes.ts";
+import { cartRoutes } from "./modules/cart/cart.routes";
 
 const app = Fastify({ logger: true });
 
@@ -27,6 +28,7 @@ await app.register(currentUserPlugin);
 await app.register(usersRoutes, { prefix: "/users" });
 await app.register(productsRoutes, { prefix: "/products" });
 await app.register(ordersRoutes, { prefix: "/orders" });
+await app.register(cartRoutes, { prefix: "/cart" });
 
 await getChannel();
 
