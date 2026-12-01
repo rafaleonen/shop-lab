@@ -34,10 +34,10 @@ export async function AdminOrderList({
   );
 
   return (
-    <>
+    <div className="border bg-gray-600 p-4 hover:shadow">
       {hasPending && <AutoRefresh />}
       {error && <p className="text-red-600">{error}</p>}
-      <table className="w-full text-sm">
+      <table className="w-full text-sm ">
         <thead>
           <tr className="text-left">
             <th>#</th>
@@ -64,7 +64,7 @@ export async function AdminOrderList({
                   <button
                     type="submit"
                     disabled={order.status !== "paid"}
-                    className="rounded bg-black px-3 py-1 text-white disabled:opacity-30"
+                    className="rounded bg-black px-3 py-1 text-white disabled:opacity-30 cursor-pointer"
                   >
                     Enviar
                   </button>
@@ -74,6 +74,6 @@ export async function AdminOrderList({
           ))}
         </tbody>
       </table>
-    </>
+    </div>
   );
 }
