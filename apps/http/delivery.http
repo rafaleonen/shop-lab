@@ -1,0 +1,23 @@
+### Pedido pago para testar (Ana, cartão 0001)
+# @name novoPedido
+POST {{api}}/orders
+Content-Type: application/json
+x-user-id: 1
+
+{ "items": [{ "productId": 1, "quantity": 2 }, { "productId": 2, "quantity": 1 }], "cardLast4": "0001" }
+
+### Enviar (admin) — espere ~2 s o worker pagar → 200, status shipped
+POST {{api}}/orders/{{novoPedido.response.body.$.id}}/ship
+x-user-id: 3
+
+### De novo → 409 "status atual: shipped"
+POST {{api}}/orders/{{novoPedido.response.body.$.id}}/ship
+x-user-id: 3
+
+### Como customer → 403
+POST {{api}}/orders/{{novoPedido.response.body.$.id}}/ship
+x-user-id: 1
+
+### Inexistente → 404
+POST {{api}}/orders/99999/ship
+x-user-id: 3

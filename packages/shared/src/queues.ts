@@ -4,7 +4,9 @@ export const QUEUES = {
   ORDER_CREATED: "order.created",
   ORDER_CREATED_RETRY: "order.created.retry",
   ORDER_CREATED_DLQ: "order.created.dlq",
-} as const;
+  ORDER_SHIPPED: "order.shipped",
+  ORDER_SHIPPED_DLQ: "order.shipped.dlq",
+};
 
 export const MAX_ORDER_ATTEMPTS = 3; // o 0003 aprova exatamente na 3ª
 export const ORDER_RETRY_DELAY_MS = 5_000;
@@ -36,6 +38,15 @@ export const QUEUE_DEFINITIONS = [
       },
     },
   },
+  {
+    name: QUEUES.ORDER_SHIPPED,
+    options: {
+      durable: true,
+      deadLetterExchange: "",
+      deadLetterRoutingKey: QUEUES.ORDER_SHIPPED_DLQ,
+    },
+  },
+  { name: QUEUES.ORDER_SHIPPED_DLQ, options: { durable: true } },
 ];
 
 // mensagens também são entrada externa: validadas como um body HTTP

@@ -4,8 +4,13 @@ import {
   idempotencyKeySchema,
   idParamsSchema,
 } from "@shop/shared";
-import { getUser } from "../../plugins/current-user.ts";
-import { createOrder, listOrders, getOrder } from "./orders.service.ts";
+import { getUser, requireAdmin } from "../../plugins/current-user.ts";
+import {
+  createOrder,
+  listOrders,
+  getOrder,
+  shipOrder,
+} from "./orders.service.ts";
 
 export async function ordersRoutes(app: FastifyInstance) {
   app.post("/", async (request, reply) => {
@@ -36,6 +41,13 @@ export async function ordersRoutes(app: FastifyInstance) {
   app.get("/:id", async (request) => {
     const user = getUser(request);
     const { id } = idParamsSchema.parse(request.params);
+    return getOrder(id, user);
+  });
+
+  app.post("/:id/ship", { preHandler: requireAdmin }, async (request) => {
+    const user = getUser(request);
+    const { id } = idParamsSchema.parse(request.params);
+    await shipOrder(id, request.log);
     return getOrder(id, user);
   });
 }

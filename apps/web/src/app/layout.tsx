@@ -35,6 +35,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="text-lg font-semibold">
               Shop Lab
             </Link>
+            <Link href="/admin/orders" className="text-sm hover:underline">
+              Admin
+            </Link>
             <Link href="/orders" className="text-sm hover:underline">
               Pedidos
             </Link>

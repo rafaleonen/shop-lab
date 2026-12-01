@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { orderStatusSchema, testCardSchema } from "./enums";
+import type { OrderStatus } from "./enums";
 
 // Body do POST /orders. O userId NÃO vem no body: vem do header x-user-id.
 export const createOrderSchema = z.object({
@@ -39,7 +40,10 @@ export const orderSchema = z.object({
 });
 export type Order = z.infer<typeof orderSchema>;
 
-import type { OrderStatus } from "./enums";
+export const orderShippedMessageSchema = z.object({
+  orderId: z.number().int().positive(),
+});
+export type OrderShippedMessage = z.infer<typeof orderShippedMessageSchema>;
 
 // o formato que GET /orders e GET /orders/:id devolvem (db.query com `with`)
 export type OrderView = {

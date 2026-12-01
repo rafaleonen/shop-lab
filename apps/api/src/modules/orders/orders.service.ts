@@ -17,9 +17,12 @@ import {
   QUEUES,
   type CreateOrderInput,
   type OrderCreatedMessage,
+  type OrderShippedMessage,
 } from "@shop/shared";
 import { httpError } from "../../errors/http-error.ts";
 import { publish } from "../../lib/rabbit.ts";
+import type { FastifyBaseLogger } from "fastify";
+import { trace } from "@opentelemetry/api";
 
 type OrderUser = { id: number; role: "customer" | "admin" };
 type CreateOrderResult = { orderId: number; replayed: boolean };
@@ -223,4 +226,79 @@ async function getOrderById(id: number) {
   });
   if (!order) throw httpError(404, `Pedido ${id} não encontrado`);
   return order;
+}
+
+export async function shipOrder(orderId: number, log: FastifyBaseLogger) {
+  const span = trace.getActiveSpan();
+  span?.setAttribute("order.id", orderId);
+
+  const shipped = await db.transaction(async (tx) => {
+    // 1. A transição é a trava: só um envio concorrente acha a linha em 'paid'
+    const [order] = await tx
+      .update(orders)
+      .set({ status: "shipped" })
+      .where(and(eq(orders.id, orderId), eq(orders.status, "paid")))
+      .returning({ id: orders.id });
+    if (!order) return false;
+
+    // 2. Itens em ordem de product_id (mesma ordem do createOrder → sem deadlock)
+    const items = await tx
+      .select({
+        productId: orderItems.productId,
+        quantity: orderItems.quantity,
+      })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, orderId))
+      .orderBy(asc(orderItems.productId));
+
+    // 3. Baixa física: UPDATE atômico, sem decisão → sem SELECT antes
+    for (const item of items) {
+      await tx
+        .update(inventory)
+        .set({
+          onHand: sql`${inventory.onHand} - ${item.quantity}`,
+          reserved: sql`${inventory.reserved} - ${item.quantity}`,
+        })
+        .where(eq(inventory.productId, item.productId));
+    }
+
+    // 4. Ledger + linha do tempo (pedido sempre tem ≥ 1 item, então o insert nunca é vazio)
+    await tx.insert(stockMovements).values(
+      items.map((item) => ({
+        productId: item.productId,
+        orderId,
+        type: "ship" as const,
+        quantity: item.quantity,
+      })),
+    );
+    await tx.insert(orderEvents).values({ orderId, status: "shipped" });
+    return true;
+  });
+
+  if (!shipped) {
+    // Nenhuma linha: o pedido não existe ou não estava 'paid'. Uma leitura simples escolhe a mensagem.
+    const current = await db.query.orders.findFirst({
+      where: eq(orders.id, orderId),
+      columns: { status: true },
+    });
+    span?.setAttribute(
+      "order.ship_outcome",
+      current ? "conflict" : "not_found",
+    );
+    if (!current) throw httpError(404, "Pedido não encontrado");
+    throw httpError(
+      409,
+      `Só pedidos pagos podem ser enviados (status atual: ${current.status})`,
+    );
+  }
+
+  span?.setAttribute("order.ship_outcome", "shipped");
+
+  // Depois do COMMIT, só se a transição aconteceu
+  try {
+    const message: OrderShippedMessage = { orderId };
+    await publish(QUEUES.ORDER_SHIPPED, message); // ← mesma assinatura que o createOrder usa
+  } catch (err) {
+    log.error({ err, orderId }, "Falha ao publicar order.shipped");
+  }
 }
