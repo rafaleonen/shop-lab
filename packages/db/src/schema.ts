@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   serial,
@@ -129,6 +130,32 @@ export const stockMovements = pgTable(
   (t) => [
     check("stock_movements_quantity_check", sql`${t.quantity} > 0`), // o tipo diz o sinal
     index("stock_movements_product_id_idx").on(t.productId),
+  ],
+);
+
+export const shipments = pgTable(
+  "shipments",
+  {
+    id: serial("id").primaryKey(),
+    // Sem .references(): orders é de outro serviço. UNIQUE = idempotência do consumer
+    // (mensagem duplicada → INSERT ... ON CONFLICT (order_id) DO NOTHING).nsumer.
+    orderId: integer("order_id").notNull().unique(),
+    deliverAt: timestamp("deliver_at", { withTimezone: true }).notNull(),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    // Contexto W3C (traceparent) do envio, para o loop continuar o mesmo trace.
+    traceContext: jsonb("trace_context")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    // Índice parcial: só as entregas pendentes, que são as que o loop procura.
+    index("shipments_due_idx")
+      .on(t.deliverAt)
+      .where(sql`${t.deliveredAt} IS NULL`),
   ],
 );
 

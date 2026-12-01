@@ -45,6 +45,12 @@ export const orderShippedMessageSchema = z.object({
 });
 export type OrderShippedMessage = z.infer<typeof orderShippedMessageSchema>;
 
+export const orderDeliveredMessageSchema = z.object({
+  orderId: z.number().int().positive(),
+  deliveredAt: z.iso.datetime(),
+});
+export type OrderDeliveredMessage = z.infer<typeof orderDeliveredMessageSchema>;
+
 // o formato que GET /orders e GET /orders/:id devolvem (db.query com `with`)
 export type OrderView = {
   id: number;

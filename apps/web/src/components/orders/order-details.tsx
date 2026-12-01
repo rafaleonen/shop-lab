@@ -43,7 +43,7 @@ export async function OrderDetails({
     throw error;
   }
 
-  const isPending = order.status === "pending";
+  const isPending = order.status === "pending" || order.status === "shipped";
 
   return (
     <>

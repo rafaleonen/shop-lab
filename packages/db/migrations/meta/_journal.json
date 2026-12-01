@@ -29,6 +29,13 @@
       "when": 1795883710292,
       "tag": "0003_clear_darkstar",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796160084763,
+      "tag": "0004_easy_jamie_braddock",
+      "breakpoints": true
     }
   ]
 }

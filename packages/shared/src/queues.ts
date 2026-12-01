@@ -6,6 +6,8 @@ export const QUEUES = {
   ORDER_CREATED_DLQ: "order.created.dlq",
   ORDER_SHIPPED: "order.shipped",
   ORDER_SHIPPED_DLQ: "order.shipped.dlq",
+  ORDER_DELIVERED: "order.delivered",
+  ORDER_DELIVERED_DLQ: "order.delivered.dlq",
 };
 
 export const MAX_ORDER_ATTEMPTS = 3; // o 0003 aprova exatamente na 3ª
@@ -47,6 +49,15 @@ export const QUEUE_DEFINITIONS = [
     },
   },
   { name: QUEUES.ORDER_SHIPPED_DLQ, options: { durable: true } },
+  {
+    name: QUEUES.ORDER_DELIVERED,
+    options: {
+      durable: true,
+      deadLetterExchange: "",
+      deadLetterRoutingKey: QUEUES.ORDER_DELIVERED_DLQ,
+    },
+  },
+  { name: QUEUES.ORDER_DELIVERED_DLQ, options: { durable: true } },
 ];
 
 // mensagens também são entrada externa: validadas como um body HTTP

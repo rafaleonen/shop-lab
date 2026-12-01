@@ -29,7 +29,9 @@ export async function AdminOrderList({
 
   const orders = await apiFetch<OrderView[]>("/orders");
   const sorted = [...orders].sort((a, b) => b.id - a.id);
-  const hasPending = sorted.some((o) => o.status === "pending");
+  const hasPending = sorted.some(
+    (o) => o.status === "pending" || o.status === "shipped",
+  );
 
   return (
     <>
