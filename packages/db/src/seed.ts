@@ -10,9 +10,30 @@ async function main() {
   `);
 
   await db.insert(users).values([
-    { name: "Ana", email: "ana@shop.local", role: "customer" },
-    { name: "Bruno", email: "bruno@shop.local", role: "customer" },
-    { name: "Carlos", email: "carlos@shop.local", role: "admin" },
+    {
+      name: "Ana",
+      email: "ana@shop.local",
+      role: "customer",
+      phone: "+5511900000001",
+    },
+    {
+      name: "Bruno",
+      email: "bruno@shop.local",
+      role: "customer",
+      phone: "+5511900000002",
+    },
+    {
+      name: "Maria",
+      email: "maria@shop.local",
+      role: "customer",
+      phone: "+5511900000003",
+    },
+    {
+      name: "Carlos",
+      email: "carlos@shop.local",
+      role: "admin",
+      phone: "+5511900000004",
+    },
   ]);
 
   const productsData = [
@@ -105,17 +126,15 @@ async function main() {
   await db.insert(inventory).values(stockRows);
 
   // cada entrada de estoque vira um movimento de reposição (a webcam, com 0, não gera)
-  await db
-    .insert(stockMovements)
-    .values(
-      stockRows
-        .filter((r) => r.onHand > 0)
-        .map((r) => ({
-          productId: r.productId,
-          type: "restock" as const,
-          quantity: r.onHand,
-        })),
-    );
+  await db.insert(stockMovements).values(
+    stockRows
+      .filter((r) => r.onHand > 0)
+      .map((r) => ({
+        productId: r.productId,
+        type: "restock" as const,
+        quantity: r.onHand,
+      })),
+  );
 
   console.log("Seed concluído");
 }

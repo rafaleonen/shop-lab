@@ -36,6 +36,13 @@
       "when": 1796160084763,
       "tag": "0004_easy_jamie_braddock",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796172498760,
+      "tag": "0005_wild_warlock",
+      "breakpoints": true
     }
   ]
 }
