@@ -20,6 +20,7 @@ import {
 } from "@shop/shared";
 import { chargeOrder } from "../services/payment-client.ts";
 import { incrementPopularity } from "../services/popularity.ts";
+import { publishOrderEvent } from "../lib/rabbit.ts";
 
 type Outcome = "done" | "retry" | "dead_letter";
 
@@ -27,15 +28,18 @@ type Outcome = "done" | "retry" | "dead_letter";
 
 async function markPaid(orderId: number): Promise<void> {
   const changed = await db.transaction(async (tx) => {
-    const [row] = await tx
+    const [order] = await tx
       .update(orders)
       .set({ status: "paid" })
       .where(and(eq(orders.id, orderId), eq(orders.status, "pending")))
-      .returning({ id: orders.id });
-    if (!row) return false; // outra entrega já processou
+      .returning({ id: orders.id, userId: orders.userId });
+    if (!order) return null; // outra entrega já processou
 
-    await tx.insert(orderEvents).values({ orderId, status: "paid" });
-    return true;
+    const [event] = await tx
+      .insert(orderEvents)
+      .values({ orderId, status: "paid" })
+      .returning({ createdAt: orderEvents.createdAt });
+    return { orderId: order.id, userId: order.userId, at: event!.createdAt };
   });
 
   // depois do COMMIT, e só se ESTA execução fez a transição: a venda conta uma vez
@@ -51,6 +55,20 @@ async function markPaid(orderId: number): Promise<void> {
     await incrementPopularity(
       new Map(items.map((i) => [i.productId, i.quantity])),
     );
+
+    try {
+      await publishOrderEvent({
+        at: changed.at.toISOString(),
+        userId: changed.userId,
+        orderId: changed.orderId,
+        status: "paid",
+      });
+    } catch (err) {
+      console.error(
+        `[order-events] falha ao publicar order.paid do pedido ${changed.orderId}`,
+        err,
+      );
+    }
   }
 }
 

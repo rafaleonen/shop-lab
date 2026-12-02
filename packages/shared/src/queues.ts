@@ -60,6 +60,14 @@ export const QUEUE_DEFINITIONS = [
   { name: QUEUES.ORDER_DELIVERED_DLQ, options: { durable: true } },
 ];
 
+export const EXCHANGES = {
+  ORDER_EVENTS: "order.events",
+} as const;
+
+export const EXCHANGE_DEFINITIONS = [
+  { name: EXCHANGES.ORDER_EVENTS, type: "topic", options: { durable: true } },
+] as const;
+
 // mensagens também são entrada externa: validadas como um body HTTP
 export const orderCreatedMessageSchema = z.object({
   orderId: z.number().int().positive(),

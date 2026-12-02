@@ -20,12 +20,18 @@ import {
   type OrderShippedMessage,
 } from "@shop/shared";
 import { httpError } from "../../errors/http-error.ts";
-import { publish } from "../../lib/rabbit.ts";
+import {
+  emitOrderEvent,
+  publish,
+  publishOrderEvent,
+} from "../../lib/rabbit.ts";
 import type { FastifyBaseLogger } from "fastify";
 import { trace } from "@opentelemetry/api";
 
 type OrderUser = { id: number; role: "customer" | "admin" };
-type CreateOrderResult = { orderId: number; replayed: boolean };
+type CreateOrderResult =
+  | { orderId: number; replayed: true }
+  | { orderId: number; replayed: false; createdAt: Date };
 
 // o replay só vale se for EXATAMENTE a mesma compra
 function isSameOrder(
@@ -165,9 +171,12 @@ export async function createOrder(
       }));
       await tx.insert(stockMovements).values(movements);
 
-      await tx.insert(orderEvents).values({ orderId, status: "pending" });
+      const [event] = await tx
+        .insert(orderEvents)
+        .values({ orderId, status: "pending" })
+        .returning({ createdAt: orderEvents.createdAt });
 
-      return { orderId, replayed: false };
+      return { orderId, replayed: false, createdAt: event!.createdAt };
     },
   );
 
@@ -182,6 +191,20 @@ export async function createOrder(
       console.error(
         `[orders] pedido ${result.orderId} ficou pending: falha ao publicar`,
         error,
+      );
+    }
+
+    try {
+      await publishOrderEvent({
+        orderId: result.orderId,
+        userId,
+        status: "pending",
+        at: result.createdAt.toISOString(),
+      });
+    } catch (err) {
+      console.error(
+        `[order-events] falha ao publicar order.pending do pedido ${result.orderId}`,
+        err,
       );
     }
   }
@@ -238,8 +261,8 @@ export async function shipOrder(orderId: number, log: FastifyBaseLogger) {
       .update(orders)
       .set({ status: "shipped" })
       .where(and(eq(orders.id, orderId), eq(orders.status, "paid")))
-      .returning({ id: orders.id });
-    if (!order) return false;
+      .returning({ id: orders.id, userId: orders.userId });
+    if (!order) return null;
 
     // 2. Itens em ordem de product_id (mesma ordem do createOrder → sem deadlock)
     const items = await tx
@@ -271,8 +294,11 @@ export async function shipOrder(orderId: number, log: FastifyBaseLogger) {
         quantity: item.quantity,
       })),
     );
-    await tx.insert(orderEvents).values({ orderId, status: "shipped" });
-    return true;
+    const [event] = await tx
+      .insert(orderEvents)
+      .values({ orderId, status: "shipped" })
+      .returning({ createdAt: orderEvents.createdAt });
+    return { userId: order.userId, at: event!.createdAt };
   });
 
   if (!shipped) {
@@ -301,4 +327,14 @@ export async function shipOrder(orderId: number, log: FastifyBaseLogger) {
   } catch (err) {
     log.error({ err, orderId }, "Falha ao publicar order.shipped");
   }
+
+  await emitOrderEvent(
+    {
+      orderId,
+      userId: shipped.userId,
+      status: "shipped",
+      at: shipped.at.toISOString(),
+    },
+    log,
+  );
 }

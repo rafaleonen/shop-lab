@@ -1,6 +1,13 @@
 import amqp from "amqplib";
 import type { ConfirmChannel } from "amqplib";
-import { QUEUE_DEFINITIONS } from "@shop/shared";
+import {
+  EXCHANGE_DEFINITIONS,
+  EXCHANGES,
+  orderEventRoutingKey,
+  QUEUE_DEFINITIONS,
+  type OrderEventMessage,
+} from "@shop/shared";
+import type { FastifyBaseLogger } from "fastify";
 
 const RABBITMQ_URL =
   process.env.RABBITMQ_URL ?? "amqp://guest:guest@localhost:5672";
@@ -22,6 +29,15 @@ async function connect(): Promise<ConfirmChannel> {
   for (const queue of QUEUE_DEFINITIONS) {
     await channel.assertQueue(queue.name, queue.options); // idempotente: cria ou confere
   }
+
+  for (const exchange of EXCHANGE_DEFINITIONS) {
+    await channel.assertExchange(
+      exchange.name,
+      exchange.type,
+      exchange.options,
+    );
+  }
+
   return channel;
 }
 
@@ -40,4 +56,27 @@ export async function publish(queue: string, message: unknown): Promise<void> {
     contentType: "application/json",
   });
   await channel.waitForConfirms(); // lança erro se o broker não confirmar
+}
+
+export async function publishOrderEvent(event: OrderEventMessage) {
+  const channel = await getChannel();
+  channel.publish(
+    EXCHANGES.ORDER_EVENTS,
+    orderEventRoutingKey(event.status), // ex.: "order.paid"
+    Buffer.from(JSON.stringify(event)),
+    { persistent: true, contentType: "application/json" },
+  );
+  await channel.waitForConfirms();
+}
+
+// best-effort: nunca lança
+export async function emitOrderEvent(
+  event: OrderEventMessage,
+  log: FastifyBaseLogger,
+) {
+  try {
+    await publishOrderEvent(event);
+  } catch (err) {
+    log.error({ err, event }, "Falha ao publicar evento em order.events");
+  }
 }

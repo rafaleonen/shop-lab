@@ -1,11 +1,11 @@
 import { QUEUES } from "@shop/shared";
 import { handleOrderCreated } from "./handlers/process-payment.ts";
-import { connectRabbit } from "./lib/rabbit.ts";
+import { getChannel } from "./lib/rabbit.ts";
 import { handleOrderDelivered } from "./handlers/order-delivered.ts";
 
 const PREFETCH = Number(process.env.WORKER_PREFETCH ?? 5);
 
-const channel = await connectRabbit();
+const channel = await getChannel();
 await channel.prefetch(PREFETCH); // até N pedidos sendo processados ao mesmo tempo
 
 await channel.consume(QUEUES.ORDER_CREATED, (msg) => {
